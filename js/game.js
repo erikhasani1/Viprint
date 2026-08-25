@@ -487,6 +487,44 @@
       ctx.fillRect(tx - 2, ty - 6, 4, 8);
       ctx.fillRect(tx + tray.w - 2, ty - 6, 4, 8);
     }
+
+    /* ---- prominent on-canvas countdown while playing ---- */
+    if (state === 'playing') {
+      const remain = Math.max(0, timeLeft);
+      const secs = Math.ceil(remain);
+      const frac = remain / TIME_START;
+      const urgent = secs <= 10;
+      const cx = fieldX + fieldW / 2;
+      const py = 48;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(8, 10, 14, 0.55)';
+      rrect(cx - 76, py - 31, 152, 58, 29); ctx.fill();
+      ctx.strokeStyle = urgent ? 'rgba(255,77,79,0.75)' : 'rgba(255,255,255,0.14)';
+      ctx.lineWidth = 1.5;
+      rrect(cx - 76, py - 31, 152, 58, 29); ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = urgent ? '#ff4d4f' : '#ffffff';
+      ctx.font = '700 32px Archivo, system-ui, sans-serif';
+      ctx.fillText(secs + 's', cx, py - 3);
+
+      // progress bar — time remaining
+      const bw = 100;
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      rrect(cx - bw / 2, py + 15, bw, 4, 2); ctx.fill();
+      ctx.fillStyle = urgent ? '#ff4d4f' : '#e2231a';
+      rrect(cx - bw / 2, py + 15, Math.max(2, bw * frac), 4, 2); ctx.fill();
+
+      // pulsing ring when time is running out
+      if (urgent) {
+        ctx.strokeStyle = 'rgba(255,77,79,' + (0.35 + 0.45 * (0.5 + 0.5 * Math.sin(performance.now() / 140))) + ')';
+        ctx.lineWidth = 2.5;
+        rrect(cx - 84, py - 39, 168, 74, 35); ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   /* ---------------- Loop ---------------- */
