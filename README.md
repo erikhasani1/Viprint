@@ -21,11 +21,13 @@ Një faqe interneti moderne (single-page) për **Viprint**, shtypshkronja lider 
 Në krye-djathtas të hero-it ndodhet butoni **"Luaj Press Rush"**, që hap një mini-lojë arcade me temë shtypshkronje:
 
 - Lëviz **kokën e shtypit** me miun, gishtin, ose shigjetat `←` `→`
+- Ke **60 sekonda** — mblidh sa më shumë pikë para se të mbarojë koha
 - Kap **fletët e shtypura** (+10) dhe **folien e artë** (+50)
 - Shmang **pikat e bojës** — çdo goditje humb një jetë (3 jetë gjithsej)
+- **Pauzë** me butonin `⏸` ose tastin `P` — koha dhe pikët ngrijnë
 - **Kombo** shumëfishon pikët (deri x5); nivelet rriten çdo 150 pikë
 - Rekordi ruhet lokalisht (`localStorage`), zëri fiket me butonin 🔊
-- `Esc` mbyll lojën
+- `Esc` mbyll lojën, `F` ekran i plotë
 
 Loja është plotësisht në `<canvas>`, pa dependenca, dhe funksionon në desktop e mobil.
 

@@ -478,6 +478,7 @@
           <span class="game-tag">Mini-loja e Viprint</span>
         </div>
         <div class="game-head-actions">
+          <button class="game-icon-btn" id="gPause" aria-label="Pauzo lojën">⏸</button>
           <button class="game-icon-btn" id="gFull" aria-label="Ekran i plotë">⛶</button>
           <button class="game-icon-btn" id="gMute" aria-label="Fike zërin">🔊</button>
           <button class="game-icon-btn" id="gameClose" aria-label="Mbyll lojën">✕</button>
@@ -485,6 +486,7 @@
       </header>
 
       <div class="game-hud">
+        <div class="hud-item timer"><span class="hud-label">⏱ Koha</span><span class="hud-val" id="gTime">60s</span></div>
         <div class="hud-item"><span class="hud-label">Pikë</span><span class="hud-val" id="gScore">0</span></div>
         <div class="hud-item"><span class="hud-label">Rekord</span><span class="hud-val" id="gHigh">0</span></div>
         <div class="hud-item"><span class="hud-label">Nivel</span><span class="hud-val" id="gLevel">1</span></div>
@@ -497,18 +499,28 @@
 
         <div class="game-card show" id="gStart">
           <h4>Kap fletët. Shmang bojën.</h4>
-          <p>Lëviz kokën e shtypit dhe kap <strong>fletët e shtypura</strong> (+10) dhe <strong>folien e artë</strong> (+50). Mos kap <strong>pikat e bojës</strong> — humbësh një jetë!</p>
+          <p>Ke <strong>60 sekonda</strong> — mblidh sa më shumë pikë. Kap <strong>fletët</strong> (+10) dhe <strong>folien e artë</strong> (+50); shmang <strong>bojën</strong>. Kombo shumëfishon pikët!</p>
           <ul class="game-keys">
             <li><span>Miu / Gishti</span> lëviz</li>
             <li><span>← →</span> lëviz</li>
+            <li><span>P</span> pauzë</li>
             <li><span>F</span> ekran i plotë</li>
             <li><span>Esc</span> mbyll</li>
           </ul>
           <button class="btn btn-primary" id="gStartBtn">Fillo lojën</button>
         </div>
 
+        <div class="game-card" id="gPauseCard">
+          <h4>⏸ Loja u pauzua</h4>
+          <p>Koha dhe pikët janë ngrirë — vazhdo kur të jesh gati.</p>
+          <div class="game-card-actions">
+            <button class="btn btn-primary" id="gResumeBtn">Vazhdo</button>
+            <button class="btn btn-ghost" id="gRestartBtn">Nis nga fillimi</button>
+          </div>
+        </div>
+
         <div class="game-card" id="gOver">
-          <h4>Shtypi u ndal!</h4>
+          <h4 id="gOverTitle">Shtypi u ndal!</h4>
           <p class="game-final">Pikët e tua: <strong id="gFinalScore">0</strong></p>
           <p class="game-note" id="gFinalNote"></p>
           <button class="btn btn-primary" id="gAgainBtn">Luaj përsëri</button>

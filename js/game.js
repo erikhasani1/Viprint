@@ -23,6 +23,14 @@
   const elCombo = document.getElementById('gCombo');
   const muteBtn = document.getElementById('gMute');
   const fsBtn   = document.getElementById('gFull');
+  const pauseBtn = document.getElementById('gPause');
+  const elTime   = document.getElementById('gTime');
+
+  // Pause overlay
+  const pauseCard  = document.getElementById('gPauseCard');
+  const resumeBtn  = document.getElementById('gResumeBtn');
+  const restartBtn = document.getElementById('gRestartBtn');
+  const overTitle  = document.getElementById('gOverTitle');
 
   // Overlays
   const startCard = document.getElementById('gStart');
@@ -33,6 +41,7 @@
   const finalNote  = document.getElementById('gFinalNote');
 
   const HIGH_KEY = 'viprint_press_rush_high';
+  const TIME_START = 60; // sekonda për të mbledhur sa më shumë pikë
   const INK = ['#00AEEF', '#EC008C', '#F5DE0B', '#22262f']; // C M Y K
 
   let W = 480, H = 640, dpr = 1;
@@ -44,6 +53,8 @@
   let densityScale = 1, fallScale = 1, itemScale = 1;
 
   let state = 'idle';           // idle | playing | over
+  let paused = false;
+  let timeLeft = TIME_START;
   let muted = false;
   let raf = null, lastT = 0;
 
@@ -150,6 +161,7 @@
     particles = [];
     score = 0; lives = 3; level = 1; combo = 0; bestCombo = 0;
     spawnGap = 900; spawnT = 0; elapsed = 0;
+    timeLeft = TIME_START;
     syncHud();
   }
 
@@ -157,8 +169,11 @@
     reset();
     resize();
     state = 'playing';
+    paused = false;
     startCard.classList.remove('show');
     overCard.classList.remove('show');
+    pauseCard.classList.remove('show');
+    syncPauseBtn();
     lastT = performance.now();
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(loop);
@@ -167,7 +182,10 @@
 
   function gameOver() {
     state = 'over';
+    paused = false;
     cancelAnimationFrame(raf);
+    if (overTitle) overTitle.textContent = timeLeft <= 0 ? '\u23f1 Koha mbaroi!' : 'Shtypi u ndal!';
+    syncPauseBtn();
     if (score > high) {
       high = score;
       localStorage.setItem(HIGH_KEY, String(high));
@@ -182,11 +200,44 @@
     draw();
   }
 
+  /* ---------------- Pause ---------------- */
+  function syncPauseBtn() {
+    if (!pauseBtn) return;
+    pauseBtn.textContent = paused ? '\u25b6' : '\u23f8';
+    pauseBtn.setAttribute('aria-label', paused ? 'Vazhdo loj\u00ebn' : 'Pauzo loj\u00ebn');
+  }
+  function pause() {
+    if (state !== 'playing' || paused) return;
+    paused = true;
+    cancelAnimationFrame(raf);
+    pauseCard.classList.add('show');
+    syncPauseBtn();
+    beep(440, 0.08, 'square', 0.05);
+  }
+  function resume() {
+    if (state !== 'playing' || !paused) return;
+    paused = false;
+    pauseCard.classList.remove('show');
+    syncPauseBtn();
+    lastT = performance.now();
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(loop);
+  }
+  function togglePause() {
+    if (state !== 'playing') return;
+    if (paused) resume(); else pause();
+  }
+
   function syncHud() {
     elScore.textContent = score;
     elHigh.textContent = high;
     elLevel.textContent = level;
     elCombo.textContent = 'x' + Math.max(1, combo);
+    if (elTime) {
+      const s = Math.max(0, Math.ceil(timeLeft));
+      elTime.textContent = s + 's';
+      elTime.classList.toggle('urgent', s <= 10 && s > 0);
+    }
     elLives.innerHTML = '';
     for (let i = 0; i < 3; i++) {
       const s = document.createElement('span');
@@ -239,6 +290,20 @@
   /* ---------------- Update ---------------- */
   function update(dt) {
     elapsed += dt;
+
+    // countdown — mblidh sa më shumë pikë para se të mbarojë koha
+    timeLeft -= dt;
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      if (elTime) { elTime.textContent = '0s'; elTime.classList.remove('urgent'); }
+      gameOver();
+      return;
+    }
+    const secs = Math.ceil(timeLeft);
+    if (elTime) {
+      elTime.textContent = secs + 's';
+      elTime.classList.toggle('urgent', secs <= 10);
+    }
 
     // difficulty curve
     const wantLevel = 1 + Math.floor(score / 150);
@@ -426,7 +491,7 @@
 
   /* ---------------- Loop ---------------- */
   function loop(t) {
-    if (state !== 'playing') return;
+    if (state !== 'playing' || paused) return;
     const dt = Math.min((t - lastT) / 1000, 0.05);
     lastT = t;
     update(dt);
@@ -440,7 +505,7 @@
     return cx - r.left;
   }
   function movePointer(e) {
-    if (!tray || state !== 'playing') return;
+    if (!tray || state !== 'playing' || paused) return;
     tray.x = clamp(pointerX(e), fieldX + tray.w / 2, fieldX + fieldW - tray.w / 2);
   }
   canvas.addEventListener('mousemove', movePointer);
@@ -452,9 +517,14 @@
     if (e.key === 'ArrowLeft'  || e.key === 'a' || e.key === 'A') { keys.left = true;  e.preventDefault(); }
     if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { keys.right = true; e.preventDefault(); }
     if (e.key === 'f' || e.key === 'F') { e.preventDefault(); toggleFs(); }
+    if (e.key === 'p' || e.key === 'P') { e.preventDefault(); togglePause(); }
     // In fullscreen the browser itself handles Esc (it exits fullscreen), so don't also close the game.
     if (e.key === 'Escape' && !fsElement()) closeGame();
-    if ((e.key === ' ' || e.key === 'Enter') && state !== 'playing') { e.preventDefault(); start(); }
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      if (state !== 'playing') start();
+      else togglePause();
+    }
   });
   document.addEventListener('keyup', function (e) {
     if (e.key === 'ArrowLeft'  || e.key === 'a' || e.key === 'A') keys.left = false;
@@ -469,8 +539,11 @@
     reset();
     resize();
     state = 'idle';
+    paused = false;
     overCard.classList.remove('show');
     startCard.classList.add('show');
+    pauseCard.classList.remove('show');
+    syncPauseBtn();
     draw();
     // Go true fullscreen. This runs inside the click gesture, which browsers require.
     // If it's refused (sandboxed iframe etc.) the CSS overlay still covers the viewport.
@@ -479,8 +552,11 @@
   }
   function closeGame() {
     cancelAnimationFrame(raf);
+    paused = false;
     if (state === 'playing') state = 'idle';
     exitFs();
+    pauseCard.classList.remove('show');
+    syncPauseBtn();
     modal.classList.remove('open');
     modal.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('no-scroll');
@@ -491,6 +567,9 @@
   closeBtn.addEventListener('click', closeGame);
   startBtn.addEventListener('click', start);
   againBtn.addEventListener('click', start);
+  if (pauseBtn) pauseBtn.addEventListener('click', togglePause);
+  if (resumeBtn) resumeBtn.addEventListener('click', resume);
+  if (restartBtn) restartBtn.addEventListener('click', start);
   if (fsBtn) fsBtn.addEventListener('click', toggleFs);
   muteBtn.addEventListener('click', function () {
     muted = !muted;
@@ -501,4 +580,5 @@
   // seed HUD high score
   elHigh.textContent = high;
   syncFsBtn();
+  syncPauseBtn();
 })();

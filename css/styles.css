@@ -47,6 +47,10 @@ ul { list-style: none; }
 h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.1; letter-spacing: -0.02em; }
 
 .accent { color: var(--red); }
+.hud-val.urgent { animation: timePulse 1s ease-in-out infinite; }
+@keyframes timePulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+.hud-item.timer .hud-val { font-size: 1.4rem; color: #7dd3fc; }
+.hud-item.timer .hud-val.urgent { color: #ff4d4f; }
 
 .kicker {
   font-family: var(--font-head);
@@ -708,7 +712,7 @@ body.no-scroll { overflow: hidden; }
 /* HUD */
 .game-hud {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 8px;
   padding: 14px 18px;
   background: rgba(0, 0, 0, 0.25);
@@ -788,6 +792,7 @@ body.no-scroll { overflow: hidden; }
   margin-top: 4px;
 }
 .game-note { color: var(--gold) !important; font-weight: 600; font-size: 0.9rem !important; }
+.game-card-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
 
 .game-keys { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 2px 0 4px; }
 .game-keys li {
