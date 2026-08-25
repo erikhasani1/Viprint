@@ -16,6 +16,19 @@ Një faqe interneti moderne (single-page) për **Viprint**, shtypshkronja lider 
 - **Lajme** — 3 artikuj nga blogu
 - **Kontakti** — formular + të dhëna kontakti + rrjetet sociale
 
+## 🎮 Press Rush — mini-loja
+
+Në krye-djathtas të hero-it ndodhet butoni **"Luaj Press Rush"**, që hap një mini-lojë arcade me temë shtypshkronje:
+
+- Lëviz **kokën e shtypit** me miun, gishtin, ose shigjetat `←` `→`
+- Kap **fletët e shtypura** (+10) dhe **folien e artë** (+50)
+- Shmang **pikat e bojës** — çdo goditje humb një jetë (3 jetë gjithsej)
+- **Kombo** shumëfishon pikët (deri x5); nivelet rriten çdo 150 pikë
+- Rekordi ruhet lokalisht (`localStorage`), zëri fiket me butonin 🔊
+- `Esc` mbyll lojën
+
+Loja është plotësisht në `<canvas>`, pa dependenca, dhe funksionon në desktop e mobil.
+
 ## Struktura
 
 ```
@@ -24,7 +37,8 @@ Viprint/
 ├── css/
 │   └── styles.css
 ├── js/
-│   └── main.js
+│   ├── main.js
+│   └── game.js
 └── assets/
     └── img/
         ├── logo.png

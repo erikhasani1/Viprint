@@ -104,6 +104,13 @@
     </div>
     <button class="slider-arrow prev" id="slidePrev" aria-label="E mëparshmja">‹</button>
     <button class="slider-arrow next" id="slideNext" aria-label="Tjetra">›</button>
+
+    <!-- Game launcher: top-right of hero -->
+    <button class="game-btn" id="gameBtn" aria-label="Luaj lojën Press Rush">
+      <span class="game-btn-icon" aria-hidden="true">🎮</span>
+      <span class="game-btn-text">Luaj <strong>Press Rush</strong></span>
+      <span class="game-btn-pulse" aria-hidden="true"></span>
+    </button>
   </section>
 
   <!-- ============ STATS BAR ============ -->
@@ -461,6 +468,59 @@
     </div>
   </footer>
 
+  <!-- ============ GAME MODAL ============ -->
+  <div class="game-modal" id="gameModal" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Press Rush — mini loja e Viprint">
+    <div class="game-shell">
+      <header class="game-head">
+        <div class="game-title">
+          <span class="game-dot"></span>
+          <h3>Press Rush</h3>
+          <span class="game-tag">Mini-loja e Viprint</span>
+        </div>
+        <div class="game-head-actions">
+          <button class="game-icon-btn" id="gMute" aria-label="Fike zërin">🔊</button>
+          <button class="game-icon-btn" id="gameClose" aria-label="Mbyll lojën">✕</button>
+        </div>
+      </header>
+
+      <div class="game-hud">
+        <div class="hud-item"><span class="hud-label">Pikë</span><span class="hud-val" id="gScore">0</span></div>
+        <div class="hud-item"><span class="hud-label">Rekord</span><span class="hud-val" id="gHigh">0</span></div>
+        <div class="hud-item"><span class="hud-label">Nivel</span><span class="hud-val" id="gLevel">1</span></div>
+        <div class="hud-item"><span class="hud-label">Combo</span><span class="hud-val accent" id="gCombo">x1</span></div>
+        <div class="hud-item lives"><span class="hud-label">Jetë</span><span class="hud-val" id="gLives"></span></div>
+      </div>
+
+      <div class="game-stage" id="gameStage">
+        <canvas id="gameCanvas"></canvas>
+
+        <div class="game-card show" id="gStart">
+          <h4>Kap fletët. Shmang bojën.</h4>
+          <p>Lëviz kokën e shtypit dhe kap <strong>fletët e shtypura</strong> (+10) dhe <strong>folien e artë</strong> (+50). Mos kap <strong>pikat e bojës</strong> — humbësh një jetë!</p>
+          <ul class="game-keys">
+            <li><span>Miu / Gishti</span> lëviz</li>
+            <li><span>← →</span> lëviz</li>
+            <li><span>Esc</span> mbyll</li>
+          </ul>
+          <button class="btn btn-primary" id="gStartBtn">Fillo lojën</button>
+        </div>
+
+        <div class="game-card" id="gOver">
+          <h4>Shtypi u ndal!</h4>
+          <p class="game-final">Pikët e tua: <strong id="gFinalScore">0</strong></p>
+          <p class="game-note" id="gFinalNote"></p>
+          <button class="btn btn-primary" id="gAgainBtn">Luaj përsëri</button>
+        </div>
+      </div>
+
+      <footer class="game-foot">
+        <span>Kombo shumëfishon pikët — mos humb asnjë fletë!</span>
+        <a href="#kontakto" id="gameCtaLink">Kërko ofertë reale →</a>
+      </footer>
+    </div>
+  </div>
+
   <script src="js/main.js"></script>
+  <script src="js/game.js"></script>
 </body>
 </html>
