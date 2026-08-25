@@ -242,6 +242,7 @@
     for (let i = 0; i < 3; i++) {
       const s = document.createElement('span');
       s.className = 'life' + (i < lives ? '' : ' spent');
+      s.textContent = i < lives ? '\u2665' : '\u2661';  // ♥ / ♡
       elLives.appendChild(s);
     }
   }
