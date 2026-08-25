@@ -1,7 +1,7 @@
 /* ============================================================
    VIPRINT — Press Rush
    Mini-lojë arcade: kap fletët e shtypura, shmang bojën!
-   Kontrollet: miu / gishti / shigjetat ← →
+   Kontrollet: miu / gishti / shigjetat ← →   ·   F = ekran i plotë
    ============================================================ */
 (function () {
   'use strict';
@@ -22,6 +22,7 @@
   const elLevel = document.getElementById('gLevel');
   const elCombo = document.getElementById('gCombo');
   const muteBtn = document.getElementById('gMute');
+  const fsBtn   = document.getElementById('gFull');
 
   // Overlays
   const startCard = document.getElementById('gStart');
@@ -35,6 +36,13 @@
   const INK = ['#00AEEF', '#EC008C', '#F5DE0B', '#22262f']; // C M Y K
 
   let W = 480, H = 640, dpr = 1;
+  // The play lane is capped and centred, so fullscreen on a 34" ultrawide plays
+  // exactly like a small window — the canvas either side is press housing.
+  const FIELD_MAX = 1000;
+  let fieldW = 480, fieldX = 0;
+  // scale factors so the game stays balanced from a phone to a 4K fullscreen field
+  let densityScale = 1, fallScale = 1, itemScale = 1;
+
   let state = 'idle';           // idle | playing | over
   let muted = false;
   let raf = null, lastT = 0;
@@ -43,6 +51,9 @@
   let score, lives, level, combo, bestCombo, spawnGap, spawnT, elapsed;
   let high = Number(localStorage.getItem(HIGH_KEY) || 0);
   const keys = { left: false, right: false };
+
+  function clamp(v, lo, hi) { return Math.min(Math.max(v, lo), hi); }
+  function trayWidth() { return clamp(fieldW * 0.14, 100, 190); }
 
   /* ---------------- Audio (tiny WebAudio blips) ---------------- */
   let actx = null;
@@ -62,6 +73,46 @@
     } catch (e) { /* audio not available — ignore */ }
   }
 
+  /* ---------------- Fullscreen ---------------- */
+  function fsElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+  function requestFs(el) {
+    const fn = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+    if (!fn) return Promise.reject(new Error('unsupported'));
+    try {
+      const p = fn.call(el);
+      return p && typeof p.then === 'function' ? p : Promise.resolve();
+    } catch (e) { return Promise.reject(e); }
+  }
+  function exitFs() {
+    const fn = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+    if (fsElement() && fn) {
+      try {
+        const p = fn.call(document);
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+      } catch (e) { /* ignore */ }
+    }
+  }
+  function toggleFs() {
+    if (fsElement()) exitFs();
+    // If blocked (sandboxed iframe, permissions), the CSS overlay still fills the viewport.
+    else requestFs(modal).catch(function () {});
+  }
+  function syncFsBtn() {
+    if (!fsBtn) return;
+    const on = !!fsElement();
+    fsBtn.textContent = on ? '⤡' : '⛶';
+    fsBtn.setAttribute('aria-label', on ? 'Dil nga ekrani i plotë' : 'Ekran i plotë');
+  }
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (evt) {
+    document.addEventListener(evt, function () {
+      syncFsBtn();
+      // the element box changes after the transition — resize on the next frame
+      requestAnimationFrame(resize);
+    });
+  });
+
   /* ---------------- Sizing ---------------- */
   function resize() {
     const r = stage.getBoundingClientRect();
@@ -73,10 +124,20 @@
     canvas.style.width = W + 'px';
     canvas.style.height = H + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // centre a capped play lane inside the (possibly huge) canvas
+    fieldW = Math.min(W, FIELD_MAX);
+    fieldX = Math.round((W - fieldW) / 2);
+
+    // balance is tuned against the LANE, not the whole screen
+    densityScale = clamp(620 / fieldW, 0.55, 1);
+    fallScale    = clamp(H / 640, 0.7, 1.55);
+    itemScale    = clamp(H / 700, 0.85, 1.5);
+
     if (tray) {
-      tray.w = Math.max(72, Math.min(130, W * 0.22));
-      tray.y = H - 46;
-      tray.x = Math.min(Math.max(tray.x, tray.w / 2), W - tray.w / 2);
+      tray.w = trayWidth();
+      tray.y = H - Math.round(46 * clamp(H / 640, 1, 1.35));
+      tray.x = clamp(tray.x, fieldX + tray.w / 2, fieldX + fieldW - tray.w / 2);
     }
     if (state !== 'playing') draw();
   }
@@ -84,7 +145,7 @@
 
   /* ---------------- Game lifecycle ---------------- */
   function reset() {
-    tray = { x: W / 2, y: H - 46, w: Math.max(72, Math.min(130, W * 0.22)), h: 14, vx: 0 };
+    tray = { x: fieldX + fieldW / 2, y: H - 46, w: trayWidth(), h: 14, vx: 0 };
     items = [];
     particles = [];
     score = 0; lives = 3; level = 1; combo = 0; bestCombo = 0;
@@ -94,6 +155,7 @@
 
   function start() {
     reset();
+    resize();
     state = 'playing';
     startCard.classList.remove('show');
     overCard.classList.remove('show');
@@ -140,15 +202,19 @@
     if (roll > 0.94) type = 'foil';
     else if (roll > 0.72) type = 'blot';
 
-    const w = type === 'blot' ? 26 : 34;
-    const x = w + Math.random() * (W - w * 2);
-    const baseV = 105 + level * 22;
+    const s = itemScale;
+    const w = (type === 'blot' ? 26 : 34) * s;
+    const h = (type === 'blot' ? 26 : 44) * s;
+    const x = fieldX + w + Math.random() * (fieldW - w * 2);
+    const baseV = (105 + level * 22) * fallScale;
+
     items.push({
       type: type,
       x: x,
-      y: -40,
+      y: -h,
       w: w,
-      h: type === 'blot' ? 26 : 44,
+      h: h,
+      s: s,
       vy: baseV * (0.82 + Math.random() * 0.5),
       rot: (Math.random() - 0.5) * 0.5,
       spin: (Math.random() - 0.5) * 1.6,
@@ -180,13 +246,13 @@
       level = wantLevel;
       beep(880, 0.12, 'triangle', 0.05);
     }
-    spawnGap = Math.max(300, 900 - level * 55);
+    spawnGap = Math.max(300, 900 - level * 55) * densityScale;
 
-    // tray movement (keyboard)
-    const kbSpeed = 460;
+    // tray movement (keyboard) — scales with field width so wide screens feel right
+    const kbSpeed = Math.max(460, fieldW * 0.85);
     if (keys.left)  tray.x -= kbSpeed * dt;
     if (keys.right) tray.x += kbSpeed * dt;
-    tray.x = Math.min(Math.max(tray.x, tray.w / 2), W - tray.w / 2);
+    tray.x = clamp(tray.x, fieldX + tray.w / 2, fieldX + fieldW - tray.w / 2);
 
     // spawn
     spawnT += dt * 1000;
@@ -254,67 +320,80 @@
   }
 
   function draw() {
-    // background
+    // outer press housing (only visible when the canvas is wider than the lane)
+    ctx.fillStyle = '#080a0e';
+    ctx.fillRect(0, 0, W, H);
+
+    // the play lane
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, '#0e1118');
     g.addColorStop(1, '#171b25');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(fieldX, 0, fieldW, H);
 
     // subtle grid (press rollers vibe)
     ctx.strokeStyle = 'rgba(255,255,255,0.035)';
     ctx.lineWidth = 1;
-    for (let x = 0; x < W; x += 34) {
-      ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); ctx.stroke();
+    const gridGap = Math.round(34 * clamp(itemScale, 1, 1.7));
+    for (let x = fieldX; x < fieldX + fieldW; x += gridGap) {
+      ctx.beginPath(); ctx.moveTo(Math.round(x) + 0.5, 0); ctx.lineTo(Math.round(x) + 0.5, H); ctx.stroke();
     }
+
+    // lane rails
+    if (fieldX > 0) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.13)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(fieldX + 0.5, 0); ctx.lineTo(fieldX + 0.5, H); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(fieldX + fieldW - 0.5, 0); ctx.lineTo(fieldX + fieldW - 0.5, H); ctx.stroke();
+    }
+
     // floor line
     ctx.strokeStyle = 'rgba(226,35,26,0.35)';
     ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(0, H - 24); ctx.lineTo(W, H - 24); ctx.stroke();
+    const floorY = tray ? tray.y + 22 : H - 24;
+    ctx.beginPath(); ctx.moveTo(fieldX, floorY); ctx.lineTo(fieldX + fieldW, floorY); ctx.stroke();
 
     // items
     items.forEach(function (it) {
+      const s = it.s || 1;
       ctx.save();
       ctx.translate(it.x, it.y);
       ctx.rotate(it.rot);
       if (it.type === 'blot') {
-        // ink blot
         ctx.fillStyle = '#0a0b0f';
         ctx.beginPath();
         ctx.arc(0, 0, it.w / 2, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = 'rgba(226,35,26,0.85)';
-        ctx.beginPath();
-        ctx.arc(0, 0, it.w / 2, 0, Math.PI * 2);
         ctx.lineWidth = 2;
         ctx.strokeStyle = 'rgba(226,35,26,0.9)';
+        ctx.beginPath();
+        ctx.arc(0, 0, it.w / 2, 0, Math.PI * 2);
         ctx.stroke();
         // drips
         ctx.fillStyle = '#0a0b0f';
-        ctx.beginPath(); ctx.arc(-8, 8, 4, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(9, -7, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(-8 * s, 8 * s, 4 * s, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(9 * s, -7 * s, 3 * s, 0, Math.PI * 2); ctx.fill();
       } else if (it.type === 'foil') {
-        // gold foil sheet
         const fg = ctx.createLinearGradient(-it.w / 2, -it.h / 2, it.w / 2, it.h / 2);
         fg.addColorStop(0, '#8d6f14');
         fg.addColorStop(0.45, '#f3d977');
         fg.addColorStop(0.6, '#fff6cf');
         fg.addColorStop(1, '#c9a227');
         ctx.fillStyle = fg;
-        rrect(-it.w / 2, -it.h / 2, it.w, it.h, 4); ctx.fill();
+        rrect(-it.w / 2, -it.h / 2, it.w, it.h, 4 * s); ctx.fill();
         ctx.strokeStyle = 'rgba(255,255,255,0.5)';
         ctx.lineWidth = 1;
-        rrect(-it.w / 2, -it.h / 2, it.w, it.h, 4); ctx.stroke();
+        rrect(-it.w / 2, -it.h / 2, it.w, it.h, 4 * s); ctx.stroke();
       } else {
         // printed white sheet with ink bar
         ctx.fillStyle = '#f7f6f3';
-        rrect(-it.w / 2, -it.h / 2, it.w, it.h, 3); ctx.fill();
+        rrect(-it.w / 2, -it.h / 2, it.w, it.h, 3 * s); ctx.fill();
         ctx.fillStyle = it.ink;
-        ctx.fillRect(-it.w / 2 + 5, -it.h / 2 + 6, it.w - 10, 7);
+        ctx.fillRect(-it.w / 2 + 5 * s, -it.h / 2 + 6 * s, it.w - 10 * s, 7 * s);
         ctx.fillStyle = 'rgba(11,13,18,0.18)';
-        ctx.fillRect(-it.w / 2 + 5, -it.h / 2 + 19, it.w - 14, 3);
-        ctx.fillRect(-it.w / 2 + 5, -it.h / 2 + 26, it.w - 18, 3);
-        ctx.fillRect(-it.w / 2 + 5, -it.h / 2 + 33, it.w - 12, 3);
+        ctx.fillRect(-it.w / 2 + 5 * s, -it.h / 2 + 19 * s, it.w - 14 * s, 3 * s);
+        ctx.fillRect(-it.w / 2 + 5 * s, -it.h / 2 + 26 * s, it.w - 18 * s, 3 * s);
+        ctx.fillRect(-it.w / 2 + 5 * s, -it.h / 2 + 33 * s, it.w - 12 * s, 3 * s);
       }
       ctx.restore();
     });
@@ -339,7 +418,6 @@
       rrect(tx, ty, tray.w, tray.h, 5); ctx.fill();
       ctx.fillStyle = '#e2231a';
       ctx.fillRect(tx + 6, ty + tray.h - 3, tray.w - 12, 3);
-      // side posts
       ctx.fillStyle = '#9aa0ab';
       ctx.fillRect(tx - 2, ty - 6, 4, 8);
       ctx.fillRect(tx + tray.w - 2, ty - 6, 4, 8);
@@ -363,7 +441,7 @@
   }
   function movePointer(e) {
     if (!tray || state !== 'playing') return;
-    tray.x = Math.min(Math.max(pointerX(e), tray.w / 2), W - tray.w / 2);
+    tray.x = clamp(pointerX(e), fieldX + tray.w / 2, fieldX + fieldW - tray.w / 2);
   }
   canvas.addEventListener('mousemove', movePointer);
   canvas.addEventListener('touchstart', function (e) { e.preventDefault(); movePointer(e); }, { passive: false });
@@ -373,7 +451,9 @@
     if (!modal.classList.contains('open')) return;
     if (e.key === 'ArrowLeft'  || e.key === 'a' || e.key === 'A') { keys.left = true;  e.preventDefault(); }
     if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { keys.right = true; e.preventDefault(); }
-    if (e.key === 'Escape') closeGame();
+    if (e.key === 'f' || e.key === 'F') { e.preventDefault(); toggleFs(); }
+    // In fullscreen the browser itself handles Esc (it exits fullscreen), so don't also close the game.
+    if (e.key === 'Escape' && !fsElement()) closeGame();
     if ((e.key === ' ' || e.key === 'Enter') && state !== 'playing') { e.preventDefault(); start(); }
   });
   document.addEventListener('keyup', function (e) {
@@ -392,10 +472,15 @@
     overCard.classList.remove('show');
     startCard.classList.add('show');
     draw();
+    // Go true fullscreen. This runs inside the click gesture, which browsers require.
+    // If it's refused (sandboxed iframe etc.) the CSS overlay still covers the viewport.
+    requestFs(modal).catch(function () {});
+    syncFsBtn();
   }
   function closeGame() {
     cancelAnimationFrame(raf);
     if (state === 'playing') state = 'idle';
+    exitFs();
     modal.classList.remove('open');
     modal.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('no-scroll');
@@ -404,9 +489,9 @@
 
   openBtn.addEventListener('click', openGame);
   closeBtn.addEventListener('click', closeGame);
-  modal.addEventListener('click', function (e) { if (e.target === modal) closeGame(); });
   startBtn.addEventListener('click', start);
   againBtn.addEventListener('click', start);
+  if (fsBtn) fsBtn.addEventListener('click', toggleFs);
   muteBtn.addEventListener('click', function () {
     muted = !muted;
     muteBtn.textContent = muted ? '🔇' : '🔊';
@@ -415,4 +500,5 @@
 
   // seed HUD high score
   elHigh.textContent = high;
+  syncFsBtn();
 })();
