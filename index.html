@@ -489,7 +489,7 @@
         <div class="hud-item timer"><span class="hud-label">⏱ Koha</span><span class="hud-val" id="gTime">60s</span></div>
         <div class="hud-item"><span class="hud-label">Pikë</span><span class="hud-val" id="gScore">0</span></div>
         <div class="hud-item"><span class="hud-label">Rekord</span><span class="hud-val" id="gHigh">0</span></div>
-        <div class="hud-item"><span class="hud-label">Nivel</span><span class="hud-val" id="gLevel">1</span></div>
+        <div class="hud-item"><span class="hud-label">Faza</span><span class="hud-val" id="gLevel">1/3</span></div>
         <div class="hud-item"><span class="hud-label">Combo</span><span class="hud-val accent" id="gCombo">x1</span></div>
         <div class="hud-item lives"><span class="hud-label">Jetë</span><span class="hud-val" id="gLives"></span></div>
       </div>
@@ -498,8 +498,8 @@
         <canvas id="gameCanvas"></canvas>
 
         <div class="game-card show" id="gStart">
-          <h4>Kap fletët. Shmang bojën.</h4>
-          <p>Ke <strong>60 sekonda</strong> — mblidh sa më shumë pikë. Kap <strong>fletët</strong> (+10) dhe <strong>folien e artë</strong> (+50); shmang <strong>bojën</strong>. Kombo shumëfishon pikët!</p>
+          <h4>Udhëtimi i printimit</h4>
+          <p><strong>Faza 1:</strong> kap fletët e shtypura dhe folien e artë brenda 60 sekondave — <strong>sapo kalon 1500 pikë, Faza 2 fillon direkt!</strong><br /><strong>Faza 2:</strong> dizajno 5 kartëvizita sipas kërkesave të klientëve.<br /><strong>Faza 3:</strong> dorëzoji me furgon dhe shuaji ato me fitim!</p>
           <ul class="game-keys">
             <li><span>Miu / Gishti</span> lëviz</li>
             <li><span>← →</span> lëviz</li>
@@ -508,6 +508,72 @@
             <li><span>Esc</span> mbyll</li>
           </ul>
           <button class="btn btn-primary" id="gStartBtn">Fillo lojën</button>
+        </div>
+
+        <div class="game-card" id="gPhaseCard">
+          <h4 id="gPhaseTitle">Faza 2: Dizajni</h4>
+          <p id="gPhaseDesc"></p>
+          <button class="btn btn-primary" id="gPhaseBtn">Vazhdo →</button>
+        </div>
+
+        <!-- Faza 2: design desk -->
+        <div class="design-desk" id="gDesign">
+          <div class="order-card">
+            <span class="order-label">Porosia e klientit</span>
+            <p class="order-text" id="gOrderText"></p>
+          </div>
+          <div class="design-preview">
+            <div class="pv-card" id="gPreviewCard">
+              <div class="pv-bar" id="pvBar"></div>
+              <div class="pv-inner" id="pvInner">
+                <div class="pv-logo" id="pvLogo">V</div>
+                <div class="pv-text">
+                  <div class="pv-name" id="pvName">Kompania Juaj</div>
+                  <div class="pv-tag" id="pvTag">Kartëvizitë</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="design-options">
+            <div class="opt-group">
+              <span class="opt-label">Ngjyra</span>
+              <div class="opt-row" id="gOptColor">
+                <button type="button">E kuqe</button>
+                <button type="button">Blu</button>
+                <button type="button">E zezë</button>
+              </div>
+            </div>
+            <div class="opt-group">
+              <span class="opt-label">Efekti</span>
+              <div class="opt-row" id="gOptEffect">
+                <button type="button">Folie ari</button>
+                <button type="button">Embosim</button>
+                <button type="button">Pa efekt</button>
+              </div>
+            </div>
+            <div class="opt-group">
+              <span class="opt-label">Vendosja e logos</span>
+              <div class="opt-row" id="gOptLayout">
+                <button type="button">Sipër</button>
+                <button type="button">Qendër</button>
+                <button type="button">Majtas</button>
+              </div>
+            </div>
+          </div>
+          <button class="btn btn-primary" id="gDesignConfirm">Ruaj dizajnin</button>
+          <p class="form-note" id="gDesignNote"></p>
+        </div>
+
+        <!-- Faza 3: sell dialog -->
+        <div class="game-card" id="gSellCard">
+          <h4>Klienti: <span id="gSellClient"></span></h4>
+          <p>Punimi u dorëzua! Me sa e shet?</p>
+          <div class="game-card-actions">
+            <button class="btn btn-ghost" id="gSellLow">Çmim i ulët · +50</button>
+            <button class="btn btn-ghost" id="gSellFair">Çmim i drejtë · +150</button>
+            <button class="btn btn-ghost" id="gSellHigh">Çmim i lartë · +300</button>
+          </div>
+          <p class="game-note" id="gSellNote"></p>
         </div>
 
         <div class="game-card" id="gPauseCard">
