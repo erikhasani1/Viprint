@@ -18,18 +18,20 @@ Një faqe interneti moderne (single-page) për **Viprint**, shtypshkronja lider 
 
 ## 🎮 Press Rush — mini-loja
 
-Në krye-djathtas të hero-it ndodhet butoni **"Luaj Press Rush"**, që hap një mini-lojë arcade me temë shtypshkronje:
+Në krye-djathtas të hero-it ndodhet butoni **"Luaj Press Rush"**, që hap një mini-lojë arcade me 3 faza, me temë shtypshkronje:
 
-- Lëviz **kokën e shtypit** me miun, gishtin, ose shigjetat `←` `→`
-- Ke **60 sekonda** — mblidh sa më shumë pikë para se të mbarojë koha
-- Kap **fletët e shtypura** (+10) dhe **folien e artë** (+50)
-- Shmang **pikat e bojës** — çdo goditje humb një jetë (3 jetë gjithsej)
-- **Pauzë** me butonin `⏸` ose tastin `P` — koha dhe pikët ngrijnë
+**Faza 1 — Shtypja.** Lëviz **kokën e shtypit** me miun, gishtin ose shigjetat `←` `→`; ke **60 sekonda** për të mbledhur pikë. Kap **fletët e shtypura** (+10) dhe **folien e artë** (+50), shmang **pikat e bojës** (çdo goditje humb një jetë). **Sapo kalon 1500 pikë, Faza 2 fillon direkt.**
+
+**Faza 2 — Dizajni.** Dizajno **5 kartëvizita** sipas kërkesave të klientëve — përputh ngjyrën, efektin dhe vendosjen e logos përpara se të mbarojë koha. Gabimet penalizojnë kohën, koha e mbaruar humb një jetë.
+
+**Faza 3 — Dorëzimi & Shitja.** Ngarko kartëvizitat në furgon dhe dërgoji te **3 klientë** — kujdes nga boja! Më pas shiti me **çmim të ulët** (+50), **të drejtë** (+150) ose **të lartë** (+300, por klienti mund ta refuzojë).
+
 - **Kombo** shumëfishon pikët (deri x5); nivelet rriten çdo 150 pikë
+- **Pauzë** me butonin `⏸` ose tastin `P` — koha dhe pikët ngrijnë
 - Rekordi ruhet lokalisht (`localStorage`), zëri fiket me butonin 🔊
 - `Esc` mbyll lojën, `F` ekran i plotë
 
-Loja është plotësisht në `<canvas>`, pa dependenca, dhe funksionon në desktop e mobil.
+Loja është plotësisht në `<canvas>` + DOM (desk dizajni, dialogu i shitjes), pa dependenca, dhe funksionon në desktop e mobil. Logjika e 3 fazave verifikohet me një harness testimi me DOM-stub në Node (të dhënat e fazave, porta 1500, shitjet dhe fitoren).
 
 ## Struktura
 
