@@ -24,7 +24,7 @@ Në krye-djathtas të hero-it ndodhet butoni **"Luaj Press Rush"**, që hap një
 
 **Faza 2 — Dizajni.** Dizajno **5 kartëvizita** sipas kërkesave të klientëve — përputh ngjyrën, efektin dhe vendosjen e logos përpara se të mbarojë koha. Gabimet penalizojnë kohën, koha e mbaruar humb një jetë.
 
-**Faza 3 — Dorëzimi & Shitja.** Ngarko kartëvizitat në furgon dhe dërgoji te **3 klientë** — kujdes nga boja! Më pas shiti me **çmim të ulët** (+50), **të drejtë** (+150) ose **të lartë** (+300, por klienti mund ta refuzojë).
+**Faza 3 — Dorëzimi & Shitja.** Hip në furgon dhe **nguaj në rrugë** drejt 3 klientëve — rruga rrjedh poshtë teksa afrohesh (shiko distancën në metra). **Shmang trafikun dhe bojën**, kap **pakot** (+15) dhe **pakot e arta** (+75) për pikë e kohë shtesë; çdo përplasje humb një jetë (me mbrojtje të shkurtër pas goditjes). Më pas shiti me **çmim të ulët** (+50), **të drejtë** (+150) ose **të lartë** (+300, por klienti mund ta refuzojë).
 
 - **Kombo** shumëfishon pikët (deri x5); nivelet rriten çdo 200 pikë
 - **Pauzë** me butonin `⏸` ose tastin `P` — koha dhe pikët ngrijnë

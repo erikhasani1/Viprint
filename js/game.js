@@ -76,7 +76,10 @@
   const HIGH_KEY = 'viprint_press_rush_high';
   const TIME_START = 60;        // sekonda të Fazës 1
   const ORDER_TIME = 25;        // sekonda për një porosi në Fazën 2
-  const DELIVERY_TIME = 15;     // sekonda për një dorëzim në Fazën 3
+  const DELIVERY_TIME = 15;     // kufiri kohor për një dorëzim në Fazën 3
+  const DISTANCE_M = 300;       // metra rrugë deri te klienti (Faza 3)
+  const SCROLL_PX = 95;         // shpejtësia e rrugës në px/s (Faza 3)
+  const PX_PER_M = 4.75;        // px rrugë për metër — 300 m ≈ 15 s
   const ORDERS_TOTAL = 5;
   const DELIVERIES_TOTAL = 3;
   // porta e Fazës 2 — lexohet nga window.__GATE__ në testet automatike
@@ -120,8 +123,9 @@
   let orders = [], orderIdx = 0, orderTimer = 0;
   let sel = { color: null, effect: null, layout: null };
 
-  // Faza 3 state
-  let deliveries = 0, deliveryTarget = 0, deliveryTimer = 0, selling = false;
+  // Faza 3 state — ngasja e furgonit
+  let deliveries = 0, deliveryTimer = 0, selling = false;
+  let distance = 0, roadOffset = 0, invuln = 0;
 
   // transient canvas banner (feedback p.sh. "+150 — çmim i drejtë")
   let bannerText = '', bannerT = 0;
@@ -252,7 +256,8 @@
     phase = 1;
     orders = []; orderIdx = 0; orderTimer = 0;
     sel = { color: null, effect: null, layout: null };
-    deliveries = 0; deliveryTarget = 0; deliveryTimer = 0; selling = false;
+    deliveries = 0; deliveryTimer = 0; selling = false;
+    distance = 0; roadOffset = 0; invuln = 0;
     bannerText = ''; bannerT = 0;
     if (sellHigh) sellHigh.disabled = false;
     if (designNote) { designNote.className = 'form-note'; designNote.textContent = ''; }
@@ -323,7 +328,7 @@
     if (phaseDesc) {
       phaseDesc.textContent = next === 2
         ? '5 klient\u00eb presin kart\u00ebvizitat e tyre. P\u00ebrputh ngjyr\u00ebn, efektin dhe vendosjen e logos me k\u00ebrkes\u00ebn — para se t\u00eb mbaroj\u00eb koha!'
-        : 'Ngarko kart\u00ebvizitat n\u00eb furgon dhe d\u00ebrgoji te klient\u00ebt — kujdes nga boja! Pastaj shiti me \u00e7mimin m\u00eb t\u00eb mir\u00eb.';
+        : 'Hip n\u00eb furgon dhe nguaj drejt klient\u00ebve — shmang trafikun dhe boj\u00ebn, kap pakot p\u00ebr koh\u00eb shtes\u00eb! Pastaj shiti me \u00e7mimin m\u00eb t\u00eb mir\u00eb.';
     }
     if (phaseCard) phaseCard.classList.add('show');
     syncHud();
@@ -492,13 +497,8 @@
   function startDelivery() {
     if (!tray) return;
     selling = false;
-    deliveryTarget = fieldX + tray.w / 2 + 40 + Math.random() * Math.max(80, fieldW - tray.w - 80);
-    // klienti nuk shfaqet kurrë mbi furgon — të paktën 150 px larg
-    if (Math.abs(deliveryTarget - tray.x) < 150) {
-      deliveryTarget = tray.x + (tray.x <= fieldX + fieldW / 2 ? 150 : -150);
-    }
-    deliveryTarget = clamp(deliveryTarget, fieldX + tray.w / 2, fieldX + fieldW - tray.w / 2);
     deliveryTimer = DELIVERY_TIME;
+    distance = DISTANCE_M;
     items = [];
     particles = [];
     spawnT = 0;
@@ -506,7 +506,7 @@
     if (sellCard) sellCard.classList.remove('show');
     if (sellHigh) sellHigh.disabled = false;
     if (sellNote) { sellNote.className = 'game-note'; sellNote.textContent = ''; }
-    setBanner('Dor\u00ebzo te klienti!');
+    setBanner('Dor\u00ebzo pakot te klienti!');
     syncHud();
     beep(740, 0.08, 'square', 0.05);
   }
@@ -634,6 +634,36 @@
     });
   }
 
+  // Faza 3 — trafiku i dorëzimit: pako (kap), pako ari (kap), bojë & makina (përplasje)
+  function spawnDelivery() {
+    const roll = Math.random();
+    let type = 'pako';
+    if (roll < 0.15) type = 'pakoAri';
+    else if (roll < 0.31) type = 'blot';
+    else if (roll < 0.40) type = 'car';
+    else if (roll < 0.45) type = 'truck';
+
+    const s = itemScale;
+    const sizes = { pako: [24, 18], pakoAri: [24, 18], blot: [26, 26], car: [46, 30], truck: [58, 40] };
+    const w = sizes[type][0] * s;
+    const h = sizes[type][1] * s;
+    const x = fieldX + w + Math.random() * (fieldW - w * 2);
+    const baseV = (105 + Math.min(level, levelCap) * 22) * fallScale;
+
+    items.push({
+      type: type,
+      x: x,
+      y: -h,
+      w: w,
+      h: h,
+      s: s,
+      vy: baseV * (0.75 + Math.random() * 0.45),
+      rot: (type === 'pako' || type === 'pakoAri') ? (Math.random() - 0.5) * 0.3 : 0,
+      spin: 0,
+      ink: INK[(Math.random() * INK.length) | 0]
+    });
+  }
+
   function burst(x, y, color, n) {
     for (let i = 0; i < (n || 10); i++) {
       particles.push({
@@ -697,6 +727,8 @@
   function updatePhase3(dt) {
     if (selling) { updateParticles(dt); return; }
     deliveryTimer -= dt;
+    distance -= (SCROLL_PX / PX_PER_M) * dt;
+    roadOffset += SCROLL_PX * dt;
     updateTimerHud();
     if (deliveryTimer <= 0) {
       deliveryTimer = 0;
@@ -706,18 +738,20 @@
       syncHud();
       beep(120, 0.25, 'sawtooth', 0.06);
       if (lives <= 0) { gameOver(false, 'lives'); return; }
-      setBanner('\u23f0 Klienti u lodh duke pritur — dor\u00ebzim i ri!');
+      setBanner('\u23f0 U vonove — klienti u lodh duke pritur!');
       startDelivery();
       return;
     }
     updateItems(dt, true);
-    if (state === 'playing' && !selling &&
-        Math.abs(tray.x - deliveryTarget) <= tray.w / 2 + 26) {
+    // mbërritja tek klienti — distanca u mbyll
+    if (state === 'playing' && !selling && distance <= 0) {
+      distance = 0;
       deliverReached();
     }
   }
 
   function updateItems(dt, isDelivery) {
+    if (invuln > 0) invuln -= dt;
     // difficulty curve — një nivel çdo 200 pikë (më i butë se 150, që
     // dendësia e fundit të mos e bëjë portën 1500 të paarritshme)
     const wantLevel = 1 + Math.floor(score / 200);
@@ -736,7 +770,7 @@
 
     // spawn
     spawnT += dt * 1000;
-    if (spawnT >= spawnGap) { spawnT = 0; spawn(); }
+    if (spawnT >= spawnGap) { spawnT = 0; if (isDelivery) spawnDelivery(); else spawn(); }
 
     // items
     const trayTop = tray.y - tray.h / 2;
@@ -749,25 +783,31 @@
       const hitX = Math.abs(it.x - tray.x) <= tray.w / 2 + it.w * 0.35;
 
       if (hitY && hitX) {
-        if (it.type === 'blot') {
+        const isHazard = it.type === 'blot' || it.type === 'car' || it.type === 'truck';
+        if (isHazard) {
+          if (isDelivery && invuln > 0) {
+            // dritare e shkurtër mbrojtjeje pas përplasjes — trafiku kalon pa dëm
+            continue;
+          }
           lives--;
           combo = 0;
-          burst(it.x, it.y, '#111318', 16);
+          burst(it.x, it.y, it.type === 'blot' ? '#111318' : '#b33a2b', it.type === 'truck' ? 22 : 16);
           beep(140, 0.2, 'sawtooth', 0.06);
           items.splice(i, 1);
+          if (isDelivery) invuln = 1.2;
           syncHud();
           if (lives <= 0) { gameOver(false, 'lives'); return; }
         } else {
           combo++;
           bestCombo = Math.max(bestCombo, combo);
-          const base = it.type === 'foil' ? 75 : 15;
+          const base = (it.type === 'foil' || it.type === 'pakoAri') ? 75 : 15;
           score += base * Math.max(1, Math.min(combo, 5));
           if (isDelivery) {
-            // kapja e fletëve gjatë dorëzimit shton pak kohë
-            deliveryTimer = Math.min(DELIVERY_TIME, deliveryTimer + (it.type === 'foil' ? 3 : 1.5));
+            // kapja e pakove gjatë ngasjes shton pak kohë
+            deliveryTimer = Math.min(DELIVERY_TIME, deliveryTimer + (it.type === 'foil' || it.type === 'pakoAri' ? 3 : 1.5));
           }
-          burst(it.x, it.y, it.type === 'foil' ? '#c9a227' : it.ink, it.type === 'foil' ? 20 : 11);
-          beep(it.type === 'foil' ? 1180 : 720 + Math.min(combo, 8) * 40, 0.07, 'square', 0.045);
+          burst(it.x, it.y, it.type === 'foil' || it.type === 'pakoAri' ? '#c9a227' : it.ink, it.type === 'foil' || it.type === 'pakoAri' ? 20 : 11);
+          beep(it.type === 'foil' || it.type === 'pakoAri' ? 1180 : 720 + Math.min(combo, 8) * 40, 0.07, 'square', 0.045);
           items.splice(i, 1);
           syncHud();
         }
@@ -776,7 +816,10 @@
 
       // off screen
       if (it.y - it.h > H) {
-        if (it.type !== 'blot') { combo = 0; syncHud(); }
+        if (it.type === 'sheet' || it.type === 'foil' || it.type === 'pako' || it.type === 'pakoAri') {
+          combo = 0;
+          syncHud();
+        }
         items.splice(i, 1);
       }
     }
@@ -842,24 +885,52 @@
   }
 
   function drawRoad() {
-    // dashed centre line — the lane becomes the delivery street
-    ctx.strokeStyle = 'rgba(255,255,255,0.09)';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([18, 24]);
+    // asfalti — rruga e dorëzimit
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0f1218');
+    g.addColorStop(1, '#191d27');
+    ctx.fillStyle = g;
+    ctx.fillRect(fieldX, 0, fieldW, H);
+
+    // trotuaret anësore
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillRect(fieldX, 0, 6, H);
+    ctx.fillRect(fieldX + fieldW - 6, 0, 6, H);
+
+    // vija qendrore e ndërprerë që rrjedh poshtë
+    ctx.strokeStyle = 'rgba(255,255,255,0.30)';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([26, 30]);
+    ctx.lineDashOffset = -roadOffset;
     ctx.beginPath();
     ctx.moveTo(fieldX + fieldW / 2, 0);
     ctx.lineTo(fieldX + fieldW / 2, H);
     ctx.stroke();
     ctx.setLineDash([]);
+
+    // shtylla drite anësore që rrjedhin poshtë — ndjesia e shpejtësisë
+    const postGap = 150;
+    const off = (roadOffset * (postGap / 56)) % postGap;
+    ctx.fillStyle = 'rgba(255,255,255,0.13)';
+    for (let y = -postGap + off; y < H + postGap; y += postGap) {
+      ctx.fillRect(fieldX + 10, y, 3, 13);
+      ctx.beginPath(); ctx.arc(fieldX + 11, y + 1, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(fieldX + fieldW - 13, y, 3, 13);
+      ctx.beginPath(); ctx.arc(fieldX + fieldW - 12, y + 1, 3.5, 0, Math.PI * 2); ctx.fill();
+    }
   }
 
-  function drawClient(x) {
-    const baseY = H - 108;
+  // klienti afrohet ndërsa rruga rrjedh: frac 1 = larg, 0 = mbërritur
+  function drawClient(x, frac) {
+    const arrive = clamp(1 - frac, 0, 1);
+    const scale = 0.5 + 0.65 * arrive;
+    const baseY = -150 + (H * 0.16 + 150) * arrive;
     ctx.save();
     ctx.translate(x, baseY);
+    ctx.scale(scale, scale);
     const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 160);
 
-    // pulsing drop zone on the floor
+    // pulsing drop zone
     ctx.strokeStyle = 'rgba(0,174,239,' + (0.35 + 0.45 * pulse) + ')';
     ctx.lineWidth = 3;
     ctx.beginPath(); ctx.ellipse(0, 108, 46, 12, 0, 0, Math.PI * 2); ctx.stroke();
@@ -904,6 +975,27 @@
     ctx.restore();
   }
 
+  function drawDistanceBar() {
+    const frac = clamp(distance / DISTANCE_M, 0, 1);
+    const cx = fieldX + fieldW / 2;
+    const py = 106;
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.font = '700 10px Archivo, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('DISTANCA TEK KLIENTI', cx, py - 16);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 15px Archivo, system-ui, sans-serif';
+    ctx.fillText(Math.max(0, Math.ceil(distance)) + ' m', cx, py + 4);
+    // progress bar
+    ctx.fillStyle = 'rgba(255,255,255,0.15)';
+    rrect(cx - 90, py + 12, 180, 8, 4); ctx.fill();
+    ctx.fillStyle = '#00AEEF';
+    rrect(cx - 90, py + 12, Math.max(3, 180 * frac), 8, 4); ctx.fill();
+    ctx.restore();
+  }
+
   function drawItems() {
     items.forEach(function (it) {
       const s = it.s || 1;
@@ -935,6 +1027,46 @@
         ctx.strokeStyle = 'rgba(255,255,255,0.5)';
         ctx.lineWidth = 1;
         rrect(-it.w / 2, -it.h / 2, it.w, it.h, 4 * s); ctx.stroke();
+      } else if (it.type === 'pako' || it.type === 'pakoAri') {
+        // paketa kartoni (ose e artë) për t'u kapur gjatë rrugës
+        const gold = it.type === 'pakoAri';
+        const pg = ctx.createLinearGradient(-it.w / 2, -it.h / 2, it.w / 2, it.h / 2);
+        if (gold) {
+          pg.addColorStop(0, '#8d6f14');
+          pg.addColorStop(0.45, '#f3d977');
+          pg.addColorStop(1, '#c9a227');
+        } else {
+          pg.addColorStop(0, '#8a5a2b');
+          pg.addColorStop(0.5, '#b0783c');
+          pg.addColorStop(1, '#6f4520');
+        }
+        ctx.fillStyle = pg;
+        rrect(-it.w / 2, -it.h / 2, it.w, it.h, 3 * s); ctx.fill();
+        // shiritat e paketimit
+        ctx.strokeStyle = gold ? 'rgba(255,255,255,0.55)' : 'rgba(255,235,200,0.5)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-it.w / 2, -it.h / 2); ctx.lineTo(it.w / 2, it.h / 2);
+        ctx.moveTo(it.w / 2, -it.h / 2); ctx.lineTo(-it.w / 2, it.h / 2);
+        ctx.stroke();
+      } else if (it.type === 'car' || it.type === 'truck') {
+        // trafiku — makinë ose kamion që vjen përballë
+        const isTruck = it.type === 'truck';
+        ctx.fillStyle = it.ink;
+        rrect(-it.w / 2, -it.h / 2, it.w, it.h, 5 * s); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        rrect(-it.w / 2 + 3 * s, -it.h / 2 + 3 * s, it.w - 6 * s, it.h * 0.3, 3 * s); ctx.fill();
+        if (isTruck) {
+          // kabina e kamionit
+          ctx.fillStyle = '#f3f4f6';
+          rrect(it.w / 2 - it.w * 0.32, -it.h / 2, it.w * 0.30, it.h, 4 * s); ctx.fill();
+          ctx.fillStyle = '#9fd8ef';
+          rrect(it.w / 2 - it.w * 0.28, -it.h / 2 + 3 * s, it.w * 0.2, it.h * 0.4, 2 * s); ctx.fill();
+        }
+        // rrotat
+        ctx.fillStyle = '#17181c';
+        ctx.beginPath(); ctx.ellipse(-it.w * 0.28, it.h / 2 - 3 * s, 4 * s, 5 * s, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(it.w * 0.28, it.h / 2 - 3 * s, 4 * s, 5 * s, 0, 0, Math.PI * 2); ctx.fill();
       } else {
         // printed white sheet with ink bar
         ctx.fillStyle = '#f7f6f3';
@@ -980,6 +1112,10 @@
     if (!tray) return;
     const y = H - 52;
     ctx.save();
+    // furgoni dridhet (blink) gjatë mbrojtjes pas përplasjes
+    if (phase === 3 && invuln > 0 && Math.floor(performance.now() / 90) % 2 === 0) {
+      ctx.globalAlpha = 0.35;
+    }
     ctx.translate(x, y);
     // shadow
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
@@ -990,6 +1126,15 @@
     // cargo box
     ctx.fillStyle = '#c81a11';
     rrect(-w / 2 + 2, -26, w * 0.62, 24, 4); ctx.fill();
+    // pakot në furgon gjatë Fazës 3
+    if (phase === 3) {
+      ctx.fillStyle = '#8a5a2b';
+      rrect(-w * 0.46, -24, w * 0.18, 11, 2); ctx.fill();
+      rrect(-w * 0.22, -22, w * 0.15, 10, 2); ctx.fill();
+      ctx.fillStyle = '#d9b380';
+      ctx.fillRect(-w * 0.46, -19, w * 0.18, 2);
+      ctx.fillRect(-w * 0.22, -17, w * 0.15, 2);
+    }
     // cab
     ctx.fillStyle = '#f3f4f6';
     rrect(w / 2 - w * 0.3, -24, w * 0.3 - 2, 16, 3); ctx.fill();
@@ -1074,11 +1219,12 @@
     }
     if (phase === 3) {
       drawRoad();
-      if (deliveryTarget > 0) drawClient(deliveryTarget);
+      drawClient(fieldX + fieldW / 2, clamp(distance / DISTANCE_M, 0, 1));
       drawItems();
       drawParticles();
       drawVan(tray.x, tray.w);
       drawBanner();
+      drawDistanceBar();
     } else {
       drawItems();
       drawParticles();
@@ -1207,7 +1353,21 @@
       },
       confirmDesign: confirmDesign,
       moveTray: function (x) { if (tray) tray.x = clamp(x, fieldX + tray.w / 2, fieldX + fieldW - tray.w / 2); },
-      deliveryTarget: function () { return deliveryTarget; },
+      setDistance: function (n) { distance = Math.max(0, n); },
+      spawnItem: function (type, x, y) {
+        const s = itemScale;
+        const sizes = { pako: [24, 18], pakoAri: [24, 18], blot: [26, 26], car: [46, 30], truck: [58, 40] };
+        const size = sizes[type] || sizes.pako;
+        const w = size[0] * s, h = size[1] * s;
+        items.push({
+          type: type, x: x !== undefined ? clamp(x, fieldX + w, fieldX + fieldW - w) : fieldX + w + Math.random() * (fieldW - w * 2),
+          y: y !== undefined ? y : -h,
+          w: w, h: h, s: s,
+          vy: (105 + Math.min(level, levelCap) * 22) * fallScale * 0.9,
+          rot: 0, spin: 0,
+          ink: INK[(Math.random() * INK.length) | 0]
+        });
+      },
       deliverReached: deliverReached,
       sell: sell,
       setLives: function (n) { lives = clamp(n, 0, 3); syncHud(); },
@@ -1223,7 +1383,8 @@
           score: score, lives: lives, combo: combo,
           orderIdx: orderIdx, orderTimer: orderTimer,
           deliveries: deliveries, deliveryTimer: deliveryTimer,
-          selling: selling, timeLeft: timeLeft, high: high
+          selling: selling, timeLeft: timeLeft, high: high,
+          distance: distance
         };
       }
     };
