@@ -658,6 +658,10 @@
   }
 
   function updatePhase1(dt) {
+    // porta e Fazës 2 — sapo kalon GATE pikë, Faza 2 fillon direkt.
+    // Kontrollohet edhe PARA skadimit të kohës, që kalimi i portës në
+    // sekondën e fundit të mos përfundojë gabimisht me "Koha mbaroi".
+    if (state === 'playing' && score >= GATE) { showTransition(2); return; }
     // countdown — mblidh sa më shumë pikë para se të mbarojë koha
     timeLeft -= dt;
     if (timeLeft <= 0) {
@@ -667,10 +671,7 @@
     }
     updateTimerHud();
     updateItems(dt, false);
-    // porta e Fazës 2 — sapo kalon GATE pikë, Faza 2 fillon direkt
-    if (state === 'playing' && score >= GATE) {
-      showTransition(2);
-    }
+    if (state === 'playing' && score >= GATE) showTransition(2);
   }
 
   function updatePhase2(dt) {
@@ -717,8 +718,9 @@
   }
 
   function updateItems(dt, isDelivery) {
-    // difficulty curve
-    const wantLevel = 1 + Math.floor(score / 150);
+    // difficulty curve — një nivel çdo 200 pikë (më i butë se 150, që
+    // dendësia e fundit të mos e bëjë portën 1500 të paarritshme)
+    const wantLevel = 1 + Math.floor(score / 200);
     if (wantLevel > level) {
       level = wantLevel;
       beep(880, 0.12, 'triangle', 0.05);
@@ -758,7 +760,7 @@
         } else {
           combo++;
           bestCombo = Math.max(bestCombo, combo);
-          const base = it.type === 'foil' ? 50 : 10;
+          const base = it.type === 'foil' ? 75 : 15;
           score += base * Math.max(1, Math.min(combo, 5));
           if (isDelivery) {
             // kapja e fletëve gjatë dorëzimit shton pak kohë
@@ -1211,6 +1213,10 @@
       setLives: function (n) { lives = clamp(n, 0, 3); syncHud(); },
       setScore: function (n) { score = Math.max(0, n); syncHud(); },
       setDeliveryTimer: function (n) { deliveryTimer = Math.max(0, n); },
+      items: function () {
+        return items.map(function (it) { return { type: it.type, x: it.x, y: it.y, w: it.w, h: it.h }; });
+      },
+      trayX: function () { return tray ? tray.x : 0; },
       state: function () {
         return {
           phase: phase, state: state, paused: paused,
